@@ -1,0 +1,240 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Accounts API",
+    "version": "1.0.0",
+    "description": "API de autenticação e usuários (JWT + Google + Admin) — migração do DRF para Node/TS/Express/Prisma."
+  },
+  "servers": [
+    { "url": "http://localhost:8000", "description": "Local" }
+  ],
+  "tags": [
+    { "name": "Auth" },
+    { "name": "Admin" },
+    { "name": "Me" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "example": "admin@email.com" },
+          "password": { "type": "string", "example": "12345678" }
+        }
+      },
+      "GoogleAuthRequest": {
+        "type": "object",
+        "required": ["token"],
+        "properties": {
+          "token": { "type": "string", "example": "GOOGLE_ID_TOKEN" }
+        }
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "required": ["refresh"],
+        "properties": {
+          "refresh": { "type": "string", "example": "REFRESH_TOKEN" }
+        }
+      },
+      "RegisterResponse": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" },
+          "user": { "$ref": "#/components/schemas/User" },
+          "tokens": { "$ref": "#/components/schemas/Tokens" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" },
+          "user": { "$ref": "#/components/schemas/User" },
+          "tokens": { "$ref": "#/components/schemas/Tokens" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "username": { "type": "string", "example": "sergio" },
+          "email": { "type": "string", "example": "sergio@email.com" },
+          "avatarUrl": { "type": "string", "nullable": true, "example": "/uploads/avatars/x.png" },
+          "isSuperUser": { "type": "boolean", "example": true }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "access": { "type": "string" },
+          "refresh": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login (JWT)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "400": { "description": "Credenciais inválidas." }
+        }
+      }
+    },
+
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout (revoga refresh token)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LogoutRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Logout realizado com sucesso!" },
+          "400": { "description": "Refresh token inválido." },
+          "401": { "description": "Não autenticado." }
+        }
+      }
+    },
+
+    "/api/v1/auth/google": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login com Google (id_token)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GoogleAuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Login com Google realizado com sucesso!" },
+          "400": { "description": "Token inválido ou sem email." }
+        }
+      }
+    },
+
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Cadastrar usuário (ADMIN)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "email", "password", "password2"],
+                "properties": {
+                  "username": { "type": "string" },
+                  "email": { "type": "string" },
+                  "password": { "type": "string" },
+                  "password2": { "type": "string" },
+                  "avatar": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário registrado com sucesso!",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RegisterResponse" } }
+            }
+          },
+          "401": { "description": "Não autenticado." },
+          "403": { "description": "Apenas super usuários podem acessar este recurso." }
+        }
+      }
+    },
+
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Me"],
+        "summary": "Dados do usuário autenticado",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } }
+          },
+          "401": { "description": "Não autenticado." }
+        }
+      }
+    },
+
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Listar usuários (ADMIN)",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "401": { "description": "Não autenticado." },
+          "403": { "description": "Apenas super usuários podem acessar este recurso." }
+        }
+      }
+    },
+
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Detalhe do usuário (ADMIN)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "OK" },
+          "404": { "description": "Usuário não encontrado." }
+        }
+      },
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Deletar usuário (ADMIN)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "204": { "description": "No Content" },
+          "404": { "description": "Usuário não encontrado." }
+        }
+      }
+    }
+  }
+}
